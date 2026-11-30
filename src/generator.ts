@@ -62,7 +62,7 @@ export class RoughGenerator {
     const o = this._o(options);
     const paths = [];
     const outline = rectangle(x, y, width, height, o);
-    if (o.fill) {
+    if (o.fill && o.fill !== 'transparent' && o.fill !== NOS) {
       const points: Point[] = [[x, y], [x + width, y], [x + width, y + height], [x, y + height]];
       if (o.fillStyle === 'solid') {
         paths.push(solidFillPolygon([points], o));
@@ -81,7 +81,7 @@ export class RoughGenerator {
     const paths: OpSet[] = [];
     const ellipseParams = generateEllipseParams(width, height, o);
     const ellipseResponse = ellipseWithParams(x, y, o, ellipseParams);
-    if (o.fill) {
+    if (o.fill && o.fill !== 'transparent' && o.fill !== NOS) {
       if (o.fillStyle === 'solid') {
         const shape = ellipseWithParams(x, y, o, ellipseParams).opset;
         shape.type = 'fillPath';
@@ -111,7 +111,7 @@ export class RoughGenerator {
     const o = this._o(options);
     const paths = [];
     const outline = arc(x, y, width, height, start, stop, closed, true, o);
-    if (closed && o.fill) {
+    if (closed && o.fill && o.fill !== 'transparent' && o.fill !== NOS) {
       if (o.fillStyle === 'solid') {
         const fillOptions: ResolvedOptions = { ...o };
         fillOptions.disableMultiStroke = true;
@@ -132,7 +132,7 @@ export class RoughGenerator {
     const o = this._o(options);
     const paths: OpSet[] = [];
     const outline = curve(points, o);
-    if (o.fill && o.fill !== NOS) {
+    if (o.fill && o.fill !== 'transparent' && o.fill !== NOS) {
       if (o.fillStyle === 'solid') {
         const fillShape = curve(points, { ...o, disableMultiStroke: true, roughness: o.roughness ? (o.roughness + o.fillShapeRoughnessGain) : 0 });
         paths.push({
@@ -175,7 +175,7 @@ export class RoughGenerator {
     const o = this._o(options);
     const paths: OpSet[] = [];
     const outline = linearPath(points, true, o);
-    if (o.fill) {
+    if (o.fill && o.fill !== 'transparent' && o.fill !== NOS) {
       if (o.fillStyle === 'solid') {
         paths.push(solidFillPolygon([points], o));
       } else {
