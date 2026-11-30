@@ -211,7 +211,12 @@ export function solidFillPolygon(polygonList: Point[][], o: ResolvedOptions): Op
 }
 
 export function patternFillPolygons(polygonList: Point[][], o: ResolvedOptions): OpSet {
-  return getFiller(o, helper).fillPolygons(polygonList, o);
+  const fillOptions: ResolvedOptions = { ...o };
+  fillOptions.randomizer = undefined;
+  if (fillOptions.seed) {
+    fillOptions.seed = fillOptions.seed + 1;
+  }
+  return getFiller(fillOptions, helper).fillPolygons(polygonList, fillOptions);
 }
 
 export function patternFillArc(x: number, y: number, width: number, height: number, start: number, stop: number, o: ResolvedOptions): OpSet {

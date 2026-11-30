@@ -38,8 +38,8 @@ export class DotFiller implements PatternFiller {
 
       for (let i = 0; i < count; i++) {
         const y = minY + offset + (i * gap);
-        const cx = (x - ro) + Math.random() * 2 * ro;
-        const cy = (y - ro) + Math.random() * 2 * ro;
+        const cx = (x - ro) + this.helper.randOffsetWithRange(0, 1, o) * 2 * ro;
+        const cy = (y - ro) + this.helper.randOffsetWithRange(0, 1, o) * 2 * ro;
         const el = this.helper.ellipse(cx, cy, fweight, fweight, o);
         ops.push(...el.ops);
       }

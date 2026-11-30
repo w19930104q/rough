@@ -1,6 +1,7 @@
 import { hachureLines } from 'hachure-fill';
 import { Point, Line } from '../geometry';
 import { ResolvedOptions } from '../core';
+import { Random } from '../math';
 
 export function polygonHachureLines(polygonList: Point[][], o: ResolvedOptions): Line[] {
   const angle = o.hachureAngle + 90;
@@ -11,7 +12,10 @@ export function polygonHachureLines(polygonList: Point[][], o: ResolvedOptions):
   gap = Math.round(Math.max(gap, 0.1));
   let skipOffset = 1;
   if (o.roughness >= 1) {
-    if ((o.randomizer?.next() || Math.random()) > 0.7) {
+    if (!o.randomizer) {
+      o.randomizer = new Random(o.seed || 0);
+    }
+    if (o.randomizer.next() > 0.7) {
       skipOffset = gap;
     }
   }
