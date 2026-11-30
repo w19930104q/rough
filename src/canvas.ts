@@ -80,6 +80,9 @@ export class RoughCanvas {
         case 'lineTo':
           ctx.lineTo(data[0], data[1]);
           break;
+        case 'closePath':
+          ctx.closePath();
+          break;
       }
     }
     if (drawing.type === 'fillPath') {

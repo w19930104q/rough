@@ -1,0 +1,113 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, minimum-scale=1, initial-scale=1, user-scalable=yes">
+  <title>RoughJS - Concentric Rings Path Test</title>
+  <style>
+    body { font-family: monospace; margin: 20px; background: #f5f5f5; }
+    h2 { margin: 16px 0 8px; font-size: 16px; }
+    .row { display: flex; gap: 20px; flex-wrap: wrap; }
+    .panel { background: #fff; border: 1px solid #ccc; padding: 12px; border-radius: 4px; }
+    table { border-collapse: collapse; font-size: 12px; width: 100%; }
+    th, td { border: 1px solid #999; padding: 4px 8px; text-align: left; vertical-align: top; }
+    th { background: #eee; }
+    .closed { color: green; font-weight: bold; }
+    .open { color: red; font-weight: bold; }
+    pre { font-size: 11px; max-width: 550px; overflow-x: auto; background: #f9f9f9; padding: 8px; margin: 0; }
+  </style>
+</head>
+<body>
+  <h1>Concentric Rings Path Test</h1>
+  <p>Two concentric rings: outer1(100) → hole1(70) → outer2(50) → hole2(25).<br>
+  <strong>Expected:</strong> only the ring regions filled with hachure; center (inside hole2) remains empty.</p>
+
+  <div class="row">
+    <div class="panel">
+      <h2>SVG Rendering</h2>
+      <div id="svg-container"></div>
+    </div>
+    <div class="panel">
+      <h2>Canvas Rendering</h2>
+      <canvas id="c1" width="420" height="420"></canvas>
+    </div>
+  </div>
+
+  <h2>Inspect Original SVG Path Sub-Paths</h2>
+  <div class="row" id="svg-subpaths"></div>
+
+  <h2>Rendered Path Tables (per OpSet)</h2>
+  <div class="row" id="path-tables"></div>
+
+  <script type="module">
+    import rough from '../../bundled/rough.esm.js';
+
+    const cx = 210, cy = 210;
+    const rings = [
+      {
+        outer: `M ${cx} ${cy - 100} A 100 100 0 1 1 ${cx} ${cy + 100} A 100 100 0 1 1 ${cx} ${cy - 100} Z`,
+        hole:  `M ${cx} ${cy - 70} A 70 70 0 1 0 ${cx} ${cy + 70} A 70 70 0 1 0 ${cx} ${cy - 70} Z`,
+      },
+      {
+        outer: `M ${cx} ${cy - 50} A 50 50 0 1 1 ${cx} ${cy + 50} A 50 50 0 1 1 ${cx} ${cy - 50} Z`,
+        hole:  `M ${cx} ${cy - 25} A 25 25 0 1 0 ${cx} ${cy + 25} A 25 25 0 1 0 ${cx} ${cy - 25} Z`,
+      },
+    ];
+
+    const gen = rough.generator();
+    const fullPathD = rings.map(r => r.outer + ' ' + r.hole).join(' ');
+    const drawable = gen.composeRingPaths(rings, {
+      fill: 'orange',
+      fillStyle: 'hachure',
+      hachureAngle: -41,
+      hachureGap: 6,
+      stroke: 'black',
+      strokeWidth: 2,
+      roughness: 0.8,
+      seed: 42,
+    });
+
+    // --- SVG ---
+    const svgNS = 'http://www.w3.org/2000/svg';
+    const svg = document.createElementNS(svgNS, 'svg');
+    svg.setAttribute('width', '420');
+    svg.setAttribute('height', '420');
+    svg.setAttribute('viewBox', '0 0 420 420');
+    const rg = rough.svg(svg);
+    svg.appendChild(rg.draw(drawable));
+    document.getElementById('svg-container').appendChild(svg);
+
+    // --- Canvas ---
+    const canvas = document.getElementById('c1');
+    const ctx = canvas.getContext('2d');
+    ctx.fillStyle = 'white';
+    ctx.fillRect(0, 0, canvas.width, canvas.height);
+    const rc = rough.canvas(canvas);
+    rc.draw(drawable);
+
+    // --- Inspect original SVG sub-paths ---
+    const svgSubPaths = gen.inspectSvgPath(fullPathD);
+    let html = '<div class="panel"><table><tr><th>#</th><th>Closed</th><th>Vertices</th><th>Role</th><th>Path Data</th></tr>';
+    const roles = ['outer1 (CW)', 'hole1 (CCW)', 'outer2 (CW)', 'hole2 (CCW)'];
+    for (const sp of svgSubPaths) {
+      const cls = sp.closed ? 'closed' : 'open';
+      html += '<tr><td>' + sp.index + '</td><td class="' + cls + '">' + (sp.closed ? 'CLOSED' : 'OPEN') + '</td><td>' + sp.vertexCount + '</td><td>' + (roles[sp.index] || '') + '</td><td><pre>' + sp.d + '</pre></td></tr>';
+    }
+    html += '</table></div>';
+    document.getElementById('svg-subpaths').innerHTML = html;
+
+    // --- Rendered path tables ---
+    const tables = gen.inspectPath(drawable);
+    html = '';
+    for (const table of tables) {
+      html += '<div class="panel"><h2>Table: ' + table.label + '</h2><table><tr><th>#</th><th>Closed</th><th>Vertices</th><th>Path Data</th></tr>';
+      for (const sp of table.subPaths) {
+        const cls = sp.closed ? 'closed' : 'open';
+        html += '<tr><td>' + sp.index + '</td><td class="' + cls + '">' + (sp.closed ? 'CLOSED' : 'OPEN') + '</td><td>' + sp.vertexCount + '</td><td><pre>' + sp.d + '</pre></td></tr>';
+      }
+      html += '</table></div>';
+    }
+    document.getElementById('path-tables').innerHTML = html;
+  </script>
+</body>
+</html>

@@ -66,7 +66,7 @@ export interface ResolvedOptions extends Options {
   fillShapeRoughnessGain: number;
 }
 
-export declare type OpType = 'move' | 'bcurveTo' | 'lineTo';
+export declare type OpType = 'move' | 'bcurveTo' | 'lineTo' | 'closePath';
 export declare type OpSetType = 'path' | 'fillPath' | 'fillSketch';
 
 export interface Op {
@@ -92,4 +92,16 @@ export interface PathInfo {
   stroke: string;
   strokeWidth: number;
   fill?: string;
+}
+
+export interface SubPathInfo {
+  index: number;
+  d: string;
+  closed: boolean;
+  vertexCount: number;
+}
+
+export interface PathTable {
+  label: string;
+  subPaths: SubPathInfo[];
 }

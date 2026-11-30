@@ -168,8 +168,10 @@ export function svgPath(path: string, o: ResolvedOptions): OpSet {
   for (const { key, data } of segments) {
     switch (key) {
       case 'M': {
-        current = [data[0], data[1]];
-        first = [data[0], data[1]];
+        const [x, y] = data;
+        ops.push({ op: 'move', data: [x, y] });
+        current = [x, y];
+        first = [x, y];
         break;
       }
       case 'L':
@@ -184,6 +186,7 @@ export function svgPath(path: string, o: ResolvedOptions): OpSet {
       }
       case 'Z':
         ops.push(..._doubleLine(current[0], current[1], first[0], first[1], o));
+        ops.push({ op: 'closePath', data: [] });
         current = [first[0], first[1]];
         break;
     }
@@ -204,6 +207,7 @@ export function solidFillPolygon(polygonList: Point[][], o: ResolvedOptions): Op
         for (let i = 1; i < len; i++) {
           ops.push({ op: 'lineTo', data: [points[i][0] + _offsetOpt(offset, o), points[i][1] + _offsetOpt(offset, o)] });
         }
+        ops.push({ op: 'closePath', data: [] });
       }
     }
   }

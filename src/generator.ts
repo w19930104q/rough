@@ -1,10 +1,12 @@
-import { Config, Options, Drawable, OpSet, Op, ResolvedOptions, PathInfo } from './core.js';
+import { Config, Options, Drawable, OpSet, Op, ResolvedOptions, PathInfo, SubPathInfo, PathTable } from './core.js';
 import { Point } from './geometry.js';
 import { line, solidFillPolygon, patternFillPolygons, rectangle, ellipseWithParams, generateEllipseParams, linearPath, arc, patternFillArc, curve, svgPath } from './renderer.js';
 import { randomSeed } from './math.js';
 import { curveToBezier } from 'points-on-curve/lib/curve-to-bezier.js';
 import { pointsOnBezierCurves } from 'points-on-curve';
 import { pointsOnPath } from 'points-on-path';
+import { parsePath, absolutize, normalize } from 'path-data-parser';
+
 
 const NOS = 'none';
 
@@ -245,6 +247,9 @@ export class RoughGenerator {
         case 'lineTo':
           path += `L${data[0]} ${data[1]} `;
           break;
+        case 'closePath':
+          path += 'Z ';
+          break;
       }
     }
     return path.trim();
@@ -282,6 +287,75 @@ export class RoughGenerator {
       }
     }
     return paths;
+  }
+
+  composeRingPaths(rings: { outer: string; hole: string }[], options?: Options): Drawable {
+    const o = this._o(options);
+    const fullPathD = rings.map((r) => `${r.outer} ${r.hole}`).join(' ');
+    return this.path(fullPathD, o);
+  }
+
+  inspectPath(drawable: Drawable): PathTable[] {
+    const tables: PathTable[] = [];
+    const sets = drawable.sets || [];
+    for (const drawing of sets) {
+      const opsD = this.opsToPath(drawing);
+      const subPaths: SubPathInfo[] = [];
+      const rawSegments = opsD.match(/M[^M]*(?:Z)?/gi) || [];
+      const subPathDs = rawSegments.map((s) => s.trim()).filter((s) => s.length > 0);
+      for (let i = 0; i < subPathDs.length; i++) {
+        const spD = subPathDs[i].trim();
+        const closed = /Z\s*$/i.test(spD);
+        const vertices = (spD.match(/[MLC]\s*-?\d+\.?\d*\s+-?\d+\.?\d*/g) || []).length;
+        subPaths.push({
+          index: i,
+          d: spD,
+          closed,
+          vertexCount: vertices,
+        });
+      }
+      const labelMap: Record<string, string> = { path: 'stroke', fillPath: 'fill-solid', fillSketch: 'fill-sketch' };
+      tables.push({
+        label: labelMap[drawing.type] || drawing.type,
+        subPaths,
+      });
+    }
+    return tables;
+  }
+
+  inspectSvgPath(d: string): SubPathInfo[] {
+    const segments = normalize(absolutize(parsePath(d)));
+    const subPaths: SubPathInfo[] = [];
+    let currentSubPath = '';
+    let subIndex = 0;
+    let closed = false;
+    let vertexCount = 0;
+    for (const seg of segments) {
+      if (seg.key === 'M') {
+        if (currentSubPath) {
+          subPaths.push({ index: subIndex++, d: currentSubPath.trim(), closed, vertexCount });
+        }
+        currentSubPath = `M${seg.data[0]} ${seg.data[1]}`;
+        closed = false;
+        vertexCount = 1;
+      } else if (seg.key === 'Z') {
+        currentSubPath += ' Z';
+        closed = true;
+      } else if (seg.key === 'L') {
+        currentSubPath += ` L${seg.data[0]} ${seg.data[1]}`;
+        vertexCount++;
+      } else if (seg.key === 'C') {
+        currentSubPath += ` C${seg.data[0]} ${seg.data[1]}, ${seg.data[2]} ${seg.data[3]}, ${seg.data[4]} ${seg.data[5]}`;
+        vertexCount++;
+      } else if (seg.key === 'A') {
+        currentSubPath += ` A${seg.data[0]} ${seg.data[1]} ${seg.data[2]} ${seg.data[3]} ${seg.data[4]} ${seg.data[5]} ${seg.data[6]}`;
+        vertexCount++;
+      }
+    }
+    if (currentSubPath) {
+      subPaths.push({ index: subIndex, d: currentSubPath.trim(), closed, vertexCount });
+    }
+    return subPaths;
   }
 
   private fillSketch(drawing: OpSet, o: ResolvedOptions): PathInfo {
