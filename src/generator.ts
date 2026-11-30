@@ -46,7 +46,9 @@ export class RoughGenerator {
   }
 
   private _o(options?: Options): ResolvedOptions {
-    return options ? Object.assign({}, this.defaultOptions, options) : this.defaultOptions;
+    const result: ResolvedOptions = Object.assign({}, this.defaultOptions, options || {});
+    result.randomizer = undefined;
+    return result;
   }
 
   private _d(shape: string, sets: OpSet[], options: ResolvedOptions): Drawable {
