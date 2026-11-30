@@ -1,0 +1,173 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, minimum-scale=1, initial-scale=1, user-scalable=yes">
+  <title>Dash Phase Continuity Test</title>
+  <style>
+    body { font-family: monospace; margin: 20px; }
+    canvas { border: 1px solid #ccc; margin: 10px; }
+    .info { margin: 10px; }
+  </style>
+</head>
+<body>
+  <h3>Dash Phase Test: 8-point curve, scale(2), rotate(30°), dash=[12,5], offset=3</h3>
+  <div class="info" id="info"></div>
+  <canvas id="c1" width="800" height="400"></canvas>
+  <br>
+  <canvas id="c2" width="800" height="400"></canvas>
+
+  <script type="module">
+    import rough from '../../../bundled/rough.esm.js';
+
+    function runTest() {
+      const info = document.getElementById('info');
+
+      // 8-point curve
+      const points = [
+        [50, 100], [150, 20], [250, 80], [350, 40],
+        [450, 120], [550, 30], [650, 90], [750, 60]
+      ];
+
+      // Canvas 1: No transform, dash directly
+      const c1 = document.getElementById('c1');
+      const rc1 = rough.canvas(c1);
+      const ctx1 = c1.getContext('2d');
+
+      // Draw reference curve (no transform)
+      const drawable1 = rc1.generator.curve(points, {
+        stroke: 'blue',
+        strokeWidth: 3,
+        strokeLineDash: [12, 5],
+        strokeLineDashOffset: 3,
+        seed: 1
+      });
+
+      // Access ops to inspect dash segments
+      const sets1 = drawable1.sets;
+      let dashInfo1 = '';
+      for (const s of sets1) {
+        if (s.type === 'path') {
+          dashInfo1 += 'Path ops count: ' + s.ops.length + '\n';
+          // Count dash segments (each move starts a new dash)
+          let dashCount = 0;
+          for (const op of s.ops) {
+            if (op.op === 'move') dashCount++;
+          }
+          dashInfo1 += 'Dash segments: ' + dashCount + '\n';
+          // Show first, middle, last segment start positions
+          const moves = s.ops.filter(op => op.op === 'move');
+          if (moves.length > 0) {
+            const first = moves[0];
+            const mid = moves[Math.floor(moves.length / 2)];
+            const last = moves[moves.length - 1];
+            dashInfo1 += 'Dash 0 start: (' + first.data[0].toFixed(1) + ', ' + first.data[1].toFixed(1) + ')\n';
+            dashInfo1 += 'Dash ' + Math.floor(moves.length / 2) + ' start: (' + mid.data[0].toFixed(1) + ', ' + mid.data[1].toFixed(1) + ')\n';
+            dashInfo1 += 'Dash ' + (moves.length - 1) + ' start: (' + last.data[0].toFixed(1) + ', ' + last.data[1].toFixed(1) + ')\n';
+          }
+        }
+      }
+
+      // Draw
+      rc1.draw(drawable1);
+
+      // Mark endpoints and middle
+      ctx1.fillStyle = 'red';
+      ctx1.beginPath();
+      ctx1.arc(points[0][0], points[0][1], 4, 0, Math.PI * 2);
+      ctx1.fill();
+      ctx1.fillStyle = 'green';
+      ctx1.beginPath();
+      const midPt = points[Math.floor(points.length / 2)];
+      ctx1.arc(midPt[0], midPt[1], 4, 0, Math.PI * 2);
+      ctx1.fill();
+      ctx1.fillStyle = 'red';
+      ctx1.beginPath();
+      ctx1.arc(points[points.length - 1][0], points[points.length - 1][1], 4, 0, Math.PI * 2);
+      ctx1.fill();
+
+      ctx1.fillStyle = '#333';
+      ctx1.font = '11px monospace';
+      ctx1.fillText('No transform (reference)', 10, 20);
+
+      // Canvas 2: scale(2), rotate(30deg), dash=[12,5], offset=3
+      const c2 = document.getElementById('c2');
+      const rc2 = rough.canvas(c2);
+      const ctx2 = c2.getContext('2d');
+
+      ctx2.save();
+      ctx2.translate(100, 200);
+      ctx2.scale(2, 2);
+      ctx2.rotate(30 * Math.PI / 180);
+
+      const drawable2 = rc2.generator.curve(points, {
+        stroke: 'blue',
+        strokeWidth: 3,
+        strokeLineDash: [12, 5],
+        strokeLineDashOffset: 3,
+        seed: 1
+      });
+
+      // Access ops to inspect dash segments
+      const sets2 = drawable2.sets;
+      let dashInfo2 = '';
+      for (const s of sets2) {
+        if (s.type === 'path') {
+          dashInfo2 += 'Path ops count: ' + s.ops.length + '\n';
+          let dashCount = 0;
+          for (const op of s.ops) {
+            if (op.op === 'move') dashCount++;
+          }
+          dashInfo2 += 'Dash segments: ' + dashCount + '\n';
+          const moves = s.ops.filter(op => op.op === 'move');
+          if (moves.length > 0) {
+            const first = moves[0];
+            const mid = moves[Math.floor(moves.length / 2)];
+            const last = moves[moves.length - 1];
+            dashInfo2 += 'Dash 0 start: (' + first.data[0].toFixed(1) + ', ' + first.data[1].toFixed(1) + ')\n';
+            dashInfo2 += 'Dash ' + Math.floor(moves.length / 2) + ' start: (' + mid.data[0].toFixed(1) + ', ' + mid.data[1].toFixed(1) + ')\n';
+            dashInfo2 += 'Dash ' + (moves.length - 1) + ' start: (' + last.data[0].toFixed(1) + ', ' + last.data[1].toFixed(1) + ')\n';
+          }
+        }
+      }
+
+      rc2.draw(drawable2);
+      ctx2.restore();
+
+      // Mark transformed endpoints
+      function transform(x, y) {
+        const angle = 30 * Math.PI / 180;
+        const sx = (x * Math.cos(angle) - y * Math.sin(angle)) * 2 + 100;
+        const sy = (x * Math.sin(angle) + y * Math.cos(angle)) * 2 + 200;
+        return [sx, sy];
+      }
+
+      ctx2.fillStyle = 'red';
+      const t0 = transform(points[0][0], points[0][1]);
+      ctx2.beginPath();
+      ctx2.arc(t0[0], t0[1], 4, 0, Math.PI * 2);
+      ctx2.fill();
+
+      ctx2.fillStyle = 'green';
+      const tm = transform(midPt[0], midPt[1]);
+      ctx2.beginPath();
+      ctx2.arc(tm[0], tm[1], 4, 0, Math.PI * 2);
+      ctx2.fill();
+
+      ctx2.fillStyle = 'red';
+      const te = transform(points[points.length - 1][0], points[points.length - 1][1]);
+      ctx2.beginPath();
+      ctx2.arc(te[0], te[1], 4, 0, Math.PI * 2);
+      ctx2.fill();
+
+      ctx2.fillStyle = '#333';
+      ctx2.font = '11px monospace';
+      ctx2.fillText('scale(2) rotate(30deg) dash=[12,5] offset=3', 10, 20);
+
+      info.innerHTML = '<pre>=== No Transform ===\n' + dashInfo1 + '\n=== scale(2) rotate(30deg) ===\n' + dashInfo2 + '</pre>';
+    }
+
+    runTest();
+  </script>
+</body>
+</html>

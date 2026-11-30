@@ -1,6 +1,7 @@
 import { Config, Options, OpSet, ResolvedOptions, Drawable, SVGNS } from './core';
 import { RoughGenerator } from './generator';
 import { Point } from './geometry';
+import { opsToDashedStroke } from './fillers/dash-stroke';
 
 export class RoughSVG {
   private gen: RoughGenerator;
@@ -22,16 +23,23 @@ export class RoughSVG {
       switch (drawing.type) {
         case 'path': {
           path = doc.createElementNS(SVGNS, 'path');
-          path.setAttribute('d', this.opsToPath(drawing, precision));
+          if (o.strokeLineDash && o.strokeLineDash.length > 0) {
+            const dashOffset = o.strokeLineDashOffset || 0;
+            const result = opsToDashedStroke(drawing.ops, o.strokeLineDash, dashOffset);
+            const dashedDrawing: OpSet = result.ops.length > 0 ? { type: 'path', ops: result.ops } : drawing;
+            path.setAttribute('d', this.opsToPath(dashedDrawing, precision));
+          } else {
+            path.setAttribute('d', this.opsToPath(drawing, precision));
+            if (o.strokeLineDash) {
+              path.setAttribute('stroke-dasharray', o.strokeLineDash.join(' ').trim());
+            }
+            if (o.strokeLineDashOffset) {
+              path.setAttribute('stroke-dashoffset', `${o.strokeLineDashOffset}`);
+            }
+          }
           path.setAttribute('stroke', o.stroke);
           path.setAttribute('stroke-width', o.strokeWidth + '');
           path.setAttribute('fill', 'none');
-          if (o.strokeLineDash) {
-            path.setAttribute('stroke-dasharray', o.strokeLineDash.join(' ').trim());
-          }
-          if (o.strokeLineDashOffset) {
-            path.setAttribute('stroke-dashoffset', `${o.strokeLineDashOffset}`);
-          }
           break;
         }
         case 'fillPath': {

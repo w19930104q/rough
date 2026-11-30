@@ -1,6 +1,7 @@
 import { Config, Options, ResolvedOptions, Drawable, OpSet } from './core';
 import { RoughGenerator } from './generator';
 import { Point } from './geometry';
+import { opsToDashedStroke } from './fillers/dash-stroke';
 
 export class RoughCanvas {
   private gen: RoughGenerator;
@@ -19,18 +20,29 @@ export class RoughCanvas {
     const ctx = this.ctx;
     const precision = drawable.options.fixedDecimalPlaceDigits;
     for (const drawing of sets) {
+      let strokeOps: OpSet | null = null;
       switch (drawing.type) {
         case 'path':
           ctx.save();
           ctx.strokeStyle = o.stroke === 'none' ? 'transparent' : o.stroke;
           ctx.lineWidth = o.strokeWidth;
-          if (o.strokeLineDash) {
-            ctx.setLineDash(o.strokeLineDash);
+          if (o.strokeLineDash && o.strokeLineDash.length > 0) {
+            ctx.setLineDash([]);
+            ctx.lineDashOffset = 0;
+            const dashOffset = o.strokeLineDashOffset || 0;
+            const result = opsToDashedStroke(drawing.ops, o.strokeLineDash, dashOffset);
+            if (result.ops.length > 0) {
+              strokeOps = { type: 'path', ops: result.ops };
+            }
+          } else {
+            if (o.strokeLineDash) {
+              ctx.setLineDash(o.strokeLineDash);
+            }
+            if (o.strokeLineDashOffset) {
+              ctx.lineDashOffset = o.strokeLineDashOffset;
+            }
           }
-          if (o.strokeLineDashOffset) {
-            ctx.lineDashOffset = o.strokeLineDashOffset;
-          }
-          this._drawToContext(ctx, drawing, precision);
+          this._drawToContext(ctx, strokeOps || drawing, precision);
           ctx.restore();
           break;
         case 'fillPath': {
